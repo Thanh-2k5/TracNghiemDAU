@@ -2,6 +2,7 @@
 from PySide6.QtWidgets import QWidget
 
 from client.views.common.role_shell import ModulePlaceholderCard, RoleWorkspaceShell
+from client.views.khaothi.result_statistics_view import ResultStatisticsView
 
 
 class KhaoThiDashboardView(RoleWorkspaceShell):
@@ -25,13 +26,10 @@ class KhaoThiDashboardView(RoleWorkspaceShell):
                 "Thành viên 4 (client/views/khaothi/)",
             ),
         )
+        self.result_stats_view = ResultStatisticsView()
         self.add_page(
             "Thống kê kết quả",
             "Quản lý & thống kê kết quả thi",
-            ModulePlaceholderCard(
-                "Tra cứu điểm thi, phổ điểm & Xuất báo cáo Excel/PDF",
-                "Xem lịch sử chọn đáp án, thống kê phổ điểm và xuất bảng điểm chính thức.",
-                "Thành viên 5 (client/views/khaothi/)",
-            ),
+            self.result_stats_view,
         )
         self.add_shared_profile_page()

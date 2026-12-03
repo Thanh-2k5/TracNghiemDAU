@@ -17,12 +17,16 @@ from server.routers import (
     account_router,
     auth_router,
     backup_router,
+    exam_router,
     network_router,
+    proctor_router,
     profile_router,
+    report_router,
     ws_router,
 )
 from server.services import network_service, session_service
 from server.socket_server.connection_manager import socket_manager
+from server.socket_server.exam_handlers import register_exam_socket_handlers
 from server.socket_server.tcp_server import tcp_server
 
 logging.basicConfig(
@@ -35,6 +39,7 @@ logger = logging.getLogger("server")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_database()
+    register_exam_socket_handlers()
     socket_manager.activity_callback = session_service.touch_session_by_id
     socket_manager.start_monitor()
 
@@ -116,6 +121,9 @@ app.include_router(account_router.router)
 app.include_router(network_router.router)
 app.include_router(backup_router.router)
 app.include_router(ws_router.router)
+app.include_router(proctor_router.router)
+app.include_router(exam_router.router)
+app.include_router(report_router.router)
 
 
 def main():

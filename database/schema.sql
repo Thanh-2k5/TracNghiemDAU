@@ -64,3 +64,148 @@ CREATE TABLE IF NOT EXISTS `system_configs` (
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`config_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. Bảng ca thi / phòng thi trực tuyến
+CREATE TABLE IF NOT EXISTS `exam_sessions` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `exam_code` VARCHAR(40) NOT NULL,
+    `exam_name` VARCHAR(150) NOT NULL,
+    `subject_code` VARCHAR(30) NOT NULL,
+    `subject_name` VARCHAR(150) NOT NULL,
+    `exam_date` VARCHAR(20) NOT NULL,
+    `start_time_str` VARCHAR(10) NOT NULL,
+    `end_time_str` VARCHAR(10) NOT NULL,
+    `duration_minutes` INT NOT NULL DEFAULT 45,
+    `room_name` VARCHAR(60) NOT NULL,
+    `proctor_id` INT DEFAULT NULL,
+    `status` VARCHAR(20) NOT NULL DEFAULT 'WAITING',
+    `exam_released` TINYINT(1) NOT NULL DEFAULT 0,
+    `started_at` DATETIME DEFAULT NULL,
+    `ended_at` DATETIME DEFAULT NULL,
+    `extra_minutes` INT NOT NULL DEFAULT 0,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_exam_sessions_code` (`exam_code`),
+    CONSTRAINT `fk_exam_sessions_proctor` FOREIGN KEY (`proctor_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6. Bảng câu hỏi trong đề thi của ca thi
+CREATE TABLE IF NOT EXISTS `exam_questions` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `exam_session_id` INT NOT NULL,
+    `order_index` INT NOT NULL DEFAULT 1,
+    `question_type` VARCHAR(30) NOT NULL DEFAULT 'SINGLE_CHOICE',
+    `difficulty` VARCHAR(20) NOT NULL DEFAULT 'TB',
+    `content` TEXT NOT NULL,
+    `options_json` TEXT DEFAULT NULL,
+    `correct_answer_json` TEXT NOT NULL,
+    `points` DOUBLE NOT NULL DEFAULT 1.0,
+    PRIMARY KEY (`id`),
+    KEY `ix_exam_questions_session` (`exam_session_id`),
+    CONSTRAINT `fk_exam_questions_session` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 7. Bảng thí sinh trong ca thi
+CREATE TABLE IF NOT EXISTS `exam_candidates` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `exam_session_id` INT NOT NULL,
+    `student_id` INT NOT NULL,
+    `status` VARCHAR(30) NOT NULL DEFAULT 'WAITING',
+    `attendance` VARCHAR(20) NOT NULL DEFAULT 'PRESENT',
+    `is_online` TINYINT(1) NOT NULL DEFAULT 0,
+    `answered_count` INT NOT NULL DEFAULT 0,
+    `total_questions` INT NOT NULL DEFAULT 0,
+    `extra_minutes` INT NOT NULL DEFAULT 0,
+    `started_at` DATETIME DEFAULT NULL,
+    `submitted_at` DATETIME DEFAULT NULL,
+    `last_heartbeat_at` DATETIME DEFAULT NULL,
+    `score` DOUBLE DEFAULT NULL,
+    `max_score` DOUBLE NOT NULL DEFAULT 10.0,
+    `correct_count` INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    KEY `ix_exam_candidates_session` (`exam_session_id`),
+    KEY `ix_exam_candidates_student` (`student_id`),
+    CONSTRAINT `fk_exam_candidates_session` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_exam_candidates_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. Bảng đáp án thí sinh (Auto-save & Khôi phục)
+CREATE TABLE IF NOT EXISTS `student_answers` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `candidate_id` INT NOT NULL,
+    `question_id` INT NOT NULL,
+    `selected_answer_json` TEXT DEFAULT NULL,
+    `is_flagged` TINYINT(1) NOT NULL DEFAULT 0,
+    `is_correct` TINYINT(1) DEFAULT NULL,
+    `earned_points` DOUBLE NOT NULL DEFAULT 0.0,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `ix_student_answers_candidate` (`candidate_id`),
+    CONSTRAINT `fk_student_answers_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `exam_candidates` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_student_answers_question` FOREIGN KEY (`question_id`) REFERENCES `exam_questions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 9. Bảng lịch sử chọn đáp án
+CREATE TABLE IF NOT EXISTS `answer_histories` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `candidate_id` INT NOT NULL,
+    `question_id` INT NOT NULL,
+    `selected_answer_json` TEXT DEFAULT NULL,
+    `is_flagged` TINYINT(1) NOT NULL DEFAULT 0,
+    `action_type` VARCHAR(20) NOT NULL DEFAULT 'AUTOSAVE',
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `ix_answer_histories_candidate` (`candidate_id`),
+    CONSTRAINT `fk_answer_histories_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `exam_candidates` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_answer_histories_question` FOREIGN KEY (`question_id`) REFERENCES `exam_questions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 10. Bảng yêu cầu xin kết nối lại (Reconnect)
+CREATE TABLE IF NOT EXISTS `reconnect_requests` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `candidate_id` INT NOT NULL,
+    `exam_session_id` INT NOT NULL,
+    `student_id` INT NOT NULL,
+    `reason` VARCHAR(255) NOT NULL DEFAULT 'Mất kết nối mạng đột ngột',
+    `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    `review_note` VARCHAR(255) DEFAULT NULL,
+    `reviewed_by` INT DEFAULT NULL,
+    `reviewed_at` DATETIME DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `ix_reconnect_requests_session` (`exam_session_id`),
+    CONSTRAINT `fk_reconnect_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `exam_candidates` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_reconnect_session` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_reconnect_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 11. Bảng biên bản vi phạm quy chế thi
+CREATE TABLE IF NOT EXISTS `exam_violations` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `exam_session_id` INT NOT NULL,
+    `student_id` INT NOT NULL,
+    `proctor_id` INT NOT NULL,
+    `violation_type` VARCHAR(100) NOT NULL,
+    `description` TEXT NOT NULL,
+    `action_taken` VARCHAR(30) NOT NULL DEFAULT 'WARNING',
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `ix_exam_violations_session` (`exam_session_id`),
+    CONSTRAINT `fk_violations_session` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_violations_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_violations_proctor` FOREIGN KEY (`proctor_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. Bảng thông báo từ Cán bộ coi thi
+CREATE TABLE IF NOT EXISTS `exam_notifications` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `exam_session_id` INT NOT NULL,
+    `sender_id` INT NOT NULL,
+    `title` VARCHAR(120) NOT NULL DEFAULT 'Thông báo từ Cán bộ coi thi',
+    `message` TEXT NOT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `ix_exam_notifications_session` (`exam_session_id`),
+    CONSTRAINT `fk_notifications_session` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_notifications_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

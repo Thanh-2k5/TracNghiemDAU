@@ -77,6 +77,9 @@ def seed_defaults() -> None:
                 )
             logger.info("Đã khởi tạo 7 vai trò và %d tài khoản mẫu mặc định.", len(SEED_ACCOUNTS))
 
+        from server.database.seed_exam import seed_exam_data
+        seed_exam_data(db)
+
 
 def init_database() -> None:
     ensure_mysql_database()

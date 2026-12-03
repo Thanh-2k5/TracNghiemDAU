@@ -1,6 +1,7 @@
 """Khung làm việc của Cán bộ coi thi."""
 from PySide6.QtWidgets import QWidget
 
+from client.views.coithi.exam_control_monitor_view import ExamControlMonitorView
 from client.views.common.role_shell import ModulePlaceholderCard, RoleWorkspaceShell
 
 
@@ -16,14 +17,10 @@ class CoiThiDashboardView(RoleWorkspaceShell):
                 "Thành viên 4 (client/views/coithi/)",
             ),
         )
+        self.monitor_view = ExamControlMonitorView()
         self.add_page(
             "Điều khiển & Giám sát",
             "Điều khiển kỳ thi & Giám sát thời gian thực qua Socket",
-            ModulePlaceholderCard(
-                "Điều khiển ca thi, Giám sát Heartbeat & Xử lý sự cố",
-                "Phát đề đồng loạt, cộng giờ bù, thu bài; theo dõi tiến độ & rớt mạng; "
-                "duyệt Reconnect & lập biên bản vi phạm trên nền `realtime_socket`.",
-                "Thành viên 5 (client/views/coithi/)",
-            ),
+            self.monitor_view,
         )
         self.add_shared_profile_page()
