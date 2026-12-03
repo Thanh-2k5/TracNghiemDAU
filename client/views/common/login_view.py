@@ -212,7 +212,7 @@ class LoginView(QWidget):
         )
         ans = QMessageBox.question(
             self,
-            "Cảnh báo trùng phiên đăng nhập (1.1.3)",
+            "Cảnh báo trùng phiên đăng nhập",
             question,
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,

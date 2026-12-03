@@ -14,8 +14,8 @@ class AdminDashboardView(RoleWorkspaceShell):
         self.network_view = NetworkManagementView()
         self.backup_view = BackupRestoreView()
 
-        self.add_page("1.3  Quản lý tài khoản", "1.3. Quản lý tài khoản & Phân quyền 7 tác nhân", self.account_view)
-        self.add_page("1.4  Quản trị mạng", "1.4. Quản trị mạng & Giám sát Socket thời gian thực", self.network_view)
-        self.add_page("1.5  Dữ liệu & Vận hành", "1.5. Sao lưu & Phục hồi cơ sở dữ liệu (.sql)", self.backup_view)
-        self.add_shared_profile_page("1.2")
+        self.add_page("Quản lý tài khoản", "Quản lý tài khoản & Phân quyền 7 tác nhân", self.account_view)
+        self.add_page("Quản trị mạng", "Quản trị mạng & Giám sát Socket thời gian thực", self.network_view)
+        self.add_page("Dữ liệu & Vận hành", "Sao lưu & Phục hồi cơ sở dữ liệu (.sql)", self.backup_view)
+        self.add_shared_profile_page()
 

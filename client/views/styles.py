@@ -1,4 +1,6 @@
-"""Bảng màu, QSS Stylesheet và hàm định dạng hiển thị dùng chung trên Desktop Client."""
+"""Bảng màu, Light Palette, QSS Stylesheet và hàm định dạng hiển thị dùng chung trên Desktop Client."""
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QApplication
 
 ROLE_ACCENT_COLORS = {
     "ADMIN": "#b85d19",
@@ -11,9 +13,9 @@ ROLE_ACCENT_COLORS = {
 }
 
 APP_STYLESHEET = """
-QMainWindow, QWidget#AppRoot {
+QMainWindow, QWidget#AppRoot, QDialog, QMessageBox {
     background-color: #f4f6f9;
-    color: #1e293b;
+    color: #0f172a;
     font-family: "Segoe UI", Arial, sans-serif;
     font-size: 13px;
 }
@@ -28,6 +30,16 @@ QFrame#StatCard {
     background-color: #ffffff;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
+}
+
+QLabel {
+    color: #1e293b;
+    background-color: transparent;
+}
+
+QCheckBox {
+    color: #1e293b;
+    spacing: 6px;
 }
 
 QLabel#PageTitle {
@@ -51,9 +63,19 @@ QLineEdit, QComboBox, QSpinBox {
     background-color: #ffffff;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
-    padding: 6px 10px;
-    min-height: 20px;
+    padding: 5px 10px;
+    min-height: 22px;
     color: #0f172a;
+    selection-background-color: #bfdbfe;
+    selection-color: #0f172a;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    selection-background-color: #dbeafe;
+    selection-color: #0f172a;
 }
 
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus {
@@ -65,7 +87,7 @@ QPushButton {
     color: #1e293b;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
-    padding: 7px 14px;
+    padding: 7px 12px;
     font-weight: 600;
 }
 
@@ -121,23 +143,56 @@ QPushButton#DangerBtn:hover {
 
 QTableWidget {
     background-color: #ffffff;
+    alternate-background-color: #f8fafc;
+    color: #0f172a;
     border: 1px solid #e2e8f0;
     border-radius: 8px;
-    gridline-color: #f1f5f9;
+    gridline-color: #e2e8f0;
     selection-background-color: #dbeafe;
     selection-color: #0f172a;
 }
 
+QTableWidget::item {
+    color: #0f172a;
+    padding: 4px 8px;
+}
+
+QTableWidget::item:selected {
+    background-color: #dbeafe;
+    color: #0f172a;
+}
+
 QHeaderView::section {
-    background-color: #f8fafc;
-    color: #334155;
+    background-color: #f1f5f9;
+    color: #1e293b;
     font-weight: 700;
-    padding: 8px;
+    padding: 8px 6px;
     border: none;
-    border-bottom: 1px solid #e2e8f0;
-    border-right: 1px solid #f1f5f9;
+    border-bottom: 1px solid #cbd5e1;
+    border-right: 1px solid #e2e8f0;
 }
 """
+
+
+def apply_light_theme(app: QApplication) -> None:
+    """Ép dùng Fusion + Light Palette để tránh lỗi chữ trắng trên nền trắng khi Windows bật Dark Mode."""
+    app.setStyle("Fusion")
+    palette = QPalette()
+    palette.setColor(QPalette.Window, QColor("#f4f6f9"))
+    palette.setColor(QPalette.WindowText, QColor("#0f172a"))
+    palette.setColor(QPalette.Base, QColor("#ffffff"))
+    palette.setColor(QPalette.AlternateBase, QColor("#f8fafc"))
+    palette.setColor(QPalette.ToolTipBase, QColor("#ffffff"))
+    palette.setColor(QPalette.ToolTipText, QColor("#0f172a"))
+    palette.setColor(QPalette.Text, QColor("#0f172a"))
+    palette.setColor(QPalette.PlaceholderText, QColor("#94a3b8"))
+    palette.setColor(QPalette.Button, QColor("#e2e8f0"))
+    palette.setColor(QPalette.ButtonText, QColor("#0f172a"))
+    palette.setColor(QPalette.BrightText, QColor("#ffffff"))
+    palette.setColor(QPalette.Highlight, QColor("#dbeafe"))
+    palette.setColor(QPalette.HighlightedText, QColor("#0f172a"))
+    app.setPalette(palette)
+    app.setStyleSheet(APP_STYLESHEET)
 
 
 def format_bytes(num_bytes: int | float) -> str:
@@ -157,4 +212,3 @@ def format_uptime(seconds: int) -> str:
     h, rem = divmod(max(0, int(seconds)), 3600)
     m, s = divmod(rem, 60)
     return f"{h:02d}:{m:02d}:{s:02d}"
-

@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFileDialog,
@@ -43,7 +44,7 @@ class BackupRestoreView(QWidget):
         tl.setContentsMargins(18, 16, 18, 16)
         tl.setSpacing(10)
 
-        head = QLabel("1.5.1. Sao lưu (Backup) và Phục hồi (Restore) Cơ sở dữ liệu")
+        head = QLabel("Sao lưu (Backup) và Phục hồi (Restore) Cơ sở dữ liệu")
         head.setObjectName("SectionTitle")
         tl.addWidget(head)
 
@@ -108,7 +109,9 @@ class BackupRestoreView(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(36)
         hdr = self.table.horizontalHeader()
         hdr.setSectionResizeMode(0, QHeaderView.Stretch)
         hdr.setSectionResizeMode(1, QHeaderView.ResizeToContents)
@@ -132,6 +135,7 @@ class BackupRestoreView(QWidget):
             ]
             for col, val in enumerate(vals):
                 item = QTableWidgetItem(val)
+                item.setForeground(QColor("#0f172a"))
                 if col in (1, 2):
                     item.setTextAlignment(Qt.AlignCenter)
                 self.table.setItem(row, col, item)
@@ -197,7 +201,7 @@ class BackupRestoreView(QWidget):
             return
         ans = QMessageBox.warning(
             self,
-            "Xác nhận phục hồi dữ liệu (1.5.1)",
+            "Xác nhận phục hồi dữ liệu",
             f"Bạn sắp khôi phục cơ sở dữ liệu về thời điểm của tệp:\n'{filename}'\n\n"
             "Dữ liệu hiện tại sẽ được tự động sao lưu vào tệp pre_restore_*.sql trước khi thực thi.\n"
             "Tiếp tục phục hồi?",
@@ -228,7 +232,7 @@ class BackupRestoreView(QWidget):
         p = Path(file_path)
         ans = QMessageBox.warning(
             self,
-            "Xác nhận phục hồi từ tệp máy trạm (1.5.1)",
+            "Xác nhận phục hồi từ tệp máy trạm",
             f"Tải lên và phục hồi CSDL từ tệp:\n'{p.name}'?\n\n"
             "Hệ thống sẽ tạo bản sao lưu an toàn trước khi khôi phục.",
             QMessageBox.Yes | QMessageBox.No,

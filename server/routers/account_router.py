@@ -12,7 +12,7 @@ from server.schemas.account import (AccountCreate, AccountListResponse, AccountS
                                     ResetPasswordResponse, RoleAssign, RoleOut)
 from server.schemas.auth import UserOut
 
-router = APIRouter(prefix="/api/admin", tags=["1.3 Quản lý tài khoản (Admin)"])
+router = APIRouter(prefix="/api/admin", tags=["Quản lý tài khoản (Admin)"])
 
 
 @router.get("/roles", response_model=list[RoleOut], summary="Danh sách 7 vai trò")
@@ -39,30 +39,30 @@ def get_account(user_id: int, _: CurrentUser = Depends(require_admin), db: Sessi
     return account_controller.get_account(db, user_id)
 
 
-@router.post("/accounts", response_model=UserOut, status_code=201, summary="1.3.1 Thêm tài khoản")
+@router.post("/accounts", response_model=UserOut, status_code=201, summary="Thêm tài khoản")
 def create_account(data: AccountCreate, _: CurrentUser = Depends(require_admin), db: Session = Depends(get_db)):
     return account_controller.create_account(db, data)
 
 
-@router.put("/accounts/{user_id}", response_model=UserOut, summary="1.3.1 Sửa tài khoản")
+@router.put("/accounts/{user_id}", response_model=UserOut, summary="Sửa tài khoản")
 def update_account(user_id: int, data: AccountUpdate, _: CurrentUser = Depends(require_admin),
                    db: Session = Depends(get_db)):
     return account_controller.update_account(db, user_id, data)
 
 
-@router.patch("/accounts/{user_id}/status", response_model=UserOut, summary="1.3.1 Khóa / mở khóa tài khoản")
+@router.patch("/accounts/{user_id}/status", response_model=UserOut, summary="Khóa / mở khóa tài khoản")
 def set_status(user_id: int, data: AccountStatusUpdate, current: CurrentUser = Depends(require_admin),
                db: Session = Depends(get_db)):
     return account_controller.set_status(db, current, user_id, data.is_active)
 
 
 @router.post("/accounts/{user_id}/reset-password", response_model=ResetPasswordResponse,
-             summary="1.3.2 Đặt lại mật khẩu mặc định")
+             summary="Đặt lại mật khẩu mặc định")
 def reset_password(user_id: int, current: CurrentUser = Depends(require_admin), db: Session = Depends(get_db)):
     return account_controller.reset_password(db, current, user_id)
 
 
-@router.put("/accounts/{user_id}/role", response_model=UserOut, summary="1.3.3 Gán vai trò")
+@router.put("/accounts/{user_id}/role", response_model=UserOut, summary="Gán vai trò")
 def assign_role(user_id: int, data: RoleAssign, current: CurrentUser = Depends(require_admin),
                 db: Session = Depends(get_db)):
     return account_controller.assign_role(db, current, user_id, data.role_code.value)

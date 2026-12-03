@@ -20,7 +20,7 @@ from client.views.styles import ROLE_ACCENT_COLORS
 class ModulePlaceholderCard(QWidget):
     """Widget khung chờ sẵn cho các thành viên 2, 3, 4, 5 triển khai nghiệp vụ riêng."""
 
-    def __init__(self, code: str, title: str, description: str, owner_hint: str) -> None:
+    def __init__(self, title: str, description: str, owner_hint: str) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
@@ -31,8 +31,6 @@ class ModulePlaceholderCard(QWidget):
         cl.setContentsMargins(28, 28, 28, 28)
         cl.setSpacing(10)
 
-        badge = QLabel(f"MODULE {code}")
-        badge.setStyleSheet("font-size: 12px; font-weight: 700; color: #2563eb;")
         head = QLabel(title)
         head.setObjectName("PageTitle")
         desc = QLabel(description)
@@ -40,7 +38,6 @@ class ModulePlaceholderCard(QWidget):
         hint = QLabel(f"Phân công triển khai: {owner_hint}")
         hint.setObjectName("MutedText")
 
-        cl.addWidget(badge)
         cl.addWidget(head)
         cl.addWidget(desc)
         cl.addSpacing(8)
@@ -108,7 +105,7 @@ class RoleWorkspaceShell(QWidget):
         sb_layout.addLayout(self.nav_container)
         sb_layout.addStretch()
 
-        pwd_btn = QPushButton("Đổi mật khẩu (1.2.2)")
+        pwd_btn = QPushButton("Đổi mật khẩu")
         pwd_btn.setStyleSheet(
             "QPushButton { background-color: #1e293b; color: #e2e8f0; border: 1px solid #334155;"
             "text-align: left; padding: 8px 12px; border-radius: 6px; }"
@@ -117,7 +114,7 @@ class RoleWorkspaceShell(QWidget):
         pwd_btn.clicked.connect(lambda: ChangePasswordDialog(self, mandatory=False).exec())
         sb_layout.addWidget(pwd_btn)
 
-        logout_btn = QPushButton("Đăng xuất & Đóng Socket (1.1.2)")
+        logout_btn = QPushButton("Đăng xuất & Đóng Socket")
         logout_btn.setObjectName("DangerBtn")
         logout_btn.clicked.connect(self._confirm_logout)
         sb_layout.addWidget(logout_btn)
@@ -179,11 +176,11 @@ class RoleWorkspaceShell(QWidget):
             self.current_page_lbl.setText(page_title)
         return index
 
-    def add_shared_profile_page(self, code_label: str = "1.2") -> int:
+    def add_shared_profile_page(self) -> int:
         """Thêm trang Thông tin cá nhân & Đổi mật khẩu dùng chung vào cuối menu."""
         return self.add_page(
-            f"{code_label}  Thông tin cá nhân",
-            f"{code_label}. Thông tin cá nhân & Đổi mật khẩu",
+            "Thông tin cá nhân",
+            "Thông tin cá nhân & Đổi mật khẩu",
             ProfileView(),
         )
 
@@ -217,7 +214,7 @@ class RoleWorkspaceShell(QWidget):
     def _confirm_logout(self) -> None:
         ans = QMessageBox.question(
             self,
-            "Xác nhận đăng xuất (1.1.2)",
+            "Xác nhận đăng xuất",
             "Bạn có chắc chắn muốn đăng xuất và đóng kết nối Socket hiện tại không?",
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,

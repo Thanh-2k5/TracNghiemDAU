@@ -66,7 +66,7 @@ class NetworkManagementView(QWidget):
         cfg_layout.setContentsMargins(18, 16, 18, 16)
         cfg_layout.setSpacing(10)
 
-        t1 = QLabel("1.4.1. Cấu hình địa chỉ IP & Port Server")
+        t1 = QLabel("Cấu hình địa chỉ IP & Port Server")
         t1.setObjectName("SectionTitle")
         cfg_layout.addWidget(t1)
 
@@ -75,12 +75,16 @@ class NetworkManagementView(QWidget):
         form.setVerticalSpacing(8)
 
         self.api_host_edit = QLineEdit("127.0.0.1")
+        self.api_host_edit.setMinimumWidth(130)
         self.api_port_spin = QSpinBox()
+        self.api_port_spin.setMinimumWidth(95)
         self.api_port_spin.setRange(1024, 65535)
         self.api_port_spin.setValue(8000)
 
         self.socket_host_edit = QLineEdit("0.0.0.0")
+        self.socket_host_edit.setMinimumWidth(130)
         self.socket_port_spin = QSpinBox()
+        self.socket_port_spin.setMinimumWidth(95)
         self.socket_port_spin.setRange(1024, 65535)
         self.socket_port_spin.setValue(9000)
 
@@ -93,6 +97,7 @@ class NetworkManagementView(QWidget):
         form.addWidget(self.socket_host_edit, 1, 1)
         form.addWidget(QLabel("Port Socket:"), 1, 2)
         form.addWidget(self.socket_port_spin, 1, 3)
+        form.setColumnStretch(1, 1)
         cfg_layout.addLayout(form)
 
         cfg_btns = QHBoxLayout()
@@ -113,7 +118,7 @@ class NetworkManagementView(QWidget):
         ctrl_layout.setContentsMargins(18, 16, 18, 16)
         ctrl_layout.setSpacing(10)
 
-        t2 = QLabel("1.4.2. Điều khiển dịch vụ Socket Server")
+        t2 = QLabel("Điều khiển dịch vụ Socket Server")
         t2.setObjectName("SectionTitle")
         ctrl_layout.addWidget(t2)
 
@@ -158,7 +163,7 @@ class NetworkManagementView(QWidget):
         root.addLayout(stats_row)
 
         mon_bar = QHBoxLayout()
-        t3 = QLabel("1.4.3. Danh sách kết nối Socket & Heartbeat thời gian thực")
+        t3 = QLabel("Danh sách kết nối Socket & Heartbeat thời gian thực")
         t3.setObjectName("SectionTitle")
 
         self.auto_refresh_cb = QCheckBox("Tự động cập nhật (2.5s)")
@@ -198,11 +203,13 @@ class NetworkManagementView(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(36)
         hdr = self.table.horizontalHeader()
         for col in range(9):
             hdr.setSectionResizeMode(
-                col, QHeaderView.Stretch if col in (2, 3, 7, 8) else QHeaderView.ResizeToContents
+                col, QHeaderView.Stretch if col in (2, 3) else QHeaderView.ResizeToContents
             )
         root.addWidget(self.table, 1)
 
@@ -254,7 +261,7 @@ class NetworkManagementView(QWidget):
     def _stop_server(self) -> None:
         ans = QMessageBox.question(
             self,
-            "Xác nhận dừng Socket Server (1.4.2)",
+            "Xác nhận dừng Socket Server",
             "Dừng Socket Server sẽ tạm ngắt kết nối real-time của tất cả máy trạm đang mở.\n"
             "Bạn vẫn có thể khởi động lại ngay trên màn hình này (REST API vẫn hoạt động).",
             QMessageBox.Yes | QMessageBox.No,
@@ -342,6 +349,8 @@ class NetworkManagementView(QWidget):
                     item.setTextAlignment(Qt.AlignCenter)
                 if col == 6 and hb_sec > 15:
                     item.setForeground(QColor("#d97706"))
+                else:
+                    item.setForeground(QColor("#0f172a"))
                 self.table.setItem(row, col, item)
 
         if restore_row >= 0:

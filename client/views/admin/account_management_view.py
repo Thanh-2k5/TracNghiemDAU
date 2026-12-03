@@ -39,7 +39,7 @@ class AccountFormDialog(QDialog):
         super().__init__(parent)
         self.roles = roles
         self.editing_user = user
-        self.setWindowTitle("Sửa thông tin tài khoản" if user else "Thêm tài khoản mới (1.3.1)")
+        self.setWindowTitle("Sửa thông tin tài khoản" if user else "Thêm tài khoản mới")
         self.setModal(True)
         self.setMinimumWidth(420)
 
@@ -126,7 +126,7 @@ class AssignRoleDialog(QDialog):
         super().__init__(parent)
         self.user = user
         self.roles = roles
-        self.setWindowTitle(f"Gán vai trò - {user.username} (1.3.3)")
+        self.setWindowTitle(f"Gán vai trò - {user.username}")
         self.setModal(True)
         self.setMinimumWidth(420)
 
@@ -206,6 +206,7 @@ class AccountManagementView(QWidget):
         fl.setSpacing(10)
 
         self.search_edit = QLineEdit()
+        self.search_edit.setMinimumWidth(240)
         self.search_edit.setPlaceholderText("Tìm theo username, họ tên, email, SĐT...")
         self.search_edit.returnPressed.connect(self._search_from_first_page)
 
@@ -222,7 +223,7 @@ class AccountManagementView(QWidget):
         search_btn = QPushButton("Tìm kiếm")
         search_btn.clicked.connect(self._search_from_first_page)
 
-        add_btn = QPushButton("+ Thêm tài khoản (1.3.1)")
+        add_btn = QPushButton("+ Thêm tài khoản")
         add_btn.setObjectName("PrimaryBtn")
         add_btn.clicked.connect(self._open_create_dialog)
 
@@ -245,10 +246,10 @@ class AccountManagementView(QWidget):
         self.toggle_btn.setObjectName("WarningBtn")
         self.toggle_btn.clicked.connect(self._toggle_selected_status)
 
-        self.reset_pwd_btn = QPushButton("Đặt lại mật khẩu (1.3.2)")
+        self.reset_pwd_btn = QPushButton("Đặt lại mật khẩu")
         self.reset_pwd_btn.clicked.connect(self._reset_selected_password)
 
-        self.role_btn = QPushButton("Gán vai trò (1.3.3)")
+        self.role_btn = QPushButton("Gán vai trò")
         self.role_btn.setObjectName("SuccessBtn")
         self.role_btn.clicked.connect(self._assign_selected_role)
 
@@ -268,7 +269,9 @@ class AccountManagementView(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(36)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
@@ -350,6 +353,8 @@ class AccountManagementView(QWidget):
                     item.setTextAlignment(Qt.AlignCenter)
                 if col == 6:
                     item.setForeground(QColor("#15803d" if u.is_active else "#dc2626"))
+                else:
+                    item.setForeground(QColor("#0f172a"))
                 self.table.setItem(row, col, item)
 
         max_page = max(1, (self._total + self._page_size - 1) // self._page_size)
@@ -388,7 +393,7 @@ class AccountManagementView(QWidget):
         verb = "MỞ KHÓA" if target_active else "KHÓA"
         ans = QMessageBox.question(
             self,
-            f"Xác nhận {verb} tài khoản (1.3.1)",
+            f"Xác nhận {verb} tài khoản",
             f"Bạn có chắc muốn {verb} tài khoản '{user.username}' ({user.full_name}) không?",
             QMessageBox.Yes | QMessageBox.No,
         )
@@ -406,7 +411,7 @@ class AccountManagementView(QWidget):
             return
         ans = QMessageBox.question(
             self,
-            "Đặt lại mật khẩu mặc định (1.3.2)",
+            "Đặt lại mật khẩu mặc định",
             f"Đặt lại mật khẩu mặc định cho tài khoản '{user.username}'?\n"
             "Người dùng sẽ bị đăng xuất khỏi phiên hiện tại và phải đổi mật khẩu khi đăng nhập lại.",
             QMessageBox.Yes | QMessageBox.No,

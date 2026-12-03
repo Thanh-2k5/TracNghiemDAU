@@ -19,7 +19,7 @@ from client.views.daotao.dashboard import DaoTaoDashboardView
 from client.views.khaothi.dashboard import KhaoThiDashboardView
 from client.views.khoa.dashboard import KhoaDashboardView
 from client.views.sinhvien.dashboard import SinhVienDashboardView
-from client.views.styles import APP_STYLESHEET
+from client.views.styles import apply_light_theme
 
 ROLE_VIEW_FACTORY: dict[str, type[RoleWorkspaceShell]] = {
     "ADMIN": AdminDashboardView,
@@ -120,7 +120,7 @@ class MainWindow(QMainWindow):
 
 def main() -> None:
     app = QApplication(sys.argv)
-    app.setStyleSheet(APP_STYLESHEET)
+    apply_light_theme(app)
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

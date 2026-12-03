@@ -8,15 +8,15 @@ from server.database.db import get_db
 from server.schemas.auth import LoginRequest, LoginResponse, SessionInfo
 from server.schemas.common import MessageResponse
 
-router = APIRouter(prefix="/api/auth", tags=["1.1 Xác thực & phiên đăng nhập"])
+router = APIRouter(prefix="/api/auth", tags=["Xác thực & phiên đăng nhập"])
 
 
-@router.post("/login", response_model=LoginResponse, summary="1.1.1 Đăng nhập (1.1.3 chặn trùng phiên)")
+@router.post("/login", response_model=LoginResponse, summary="Đăng nhập (chặn trùng phiên)")
 def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
     return auth_controller.login(db, req, request)
 
 
-@router.post("/logout", response_model=MessageResponse, summary="1.1.2 Đăng xuất & đóng kết nối Socket")
+@router.post("/logout", response_model=MessageResponse, summary="Đăng xuất & đóng kết nối Socket")
 def logout(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     return auth_controller.logout(db, current)
 

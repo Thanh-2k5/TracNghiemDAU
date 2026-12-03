@@ -26,7 +26,7 @@ class ChangePasswordDialog(QDialog):
         super().__init__(parent)
         self.mandatory = mandatory
         self.setWindowTitle(
-            "Bắt buộc đổi mật khẩu mặc định" if mandatory else "Đổi mật khẩu tài khoản (1.2.2)"
+            "Bắt buộc đổi mật khẩu mặc định" if mandatory else "Đổi mật khẩu tài khoản"
         )
         self.setModal(True)
         self.setMinimumWidth(410)
@@ -142,7 +142,7 @@ class ProfileView(QWidget):
         info_layout.setContentsMargins(22, 20, 22, 20)
         info_layout.setSpacing(12)
 
-        sec1 = QLabel("1.2.1. Hồ sơ tài khoản")
+        sec1 = QLabel("Hồ sơ tài khoản")
         sec1.setObjectName("SectionTitle")
         info_layout.addWidget(sec1)
 
@@ -186,7 +186,7 @@ class ProfileView(QWidget):
         sec_layout.setContentsMargins(22, 20, 22, 20)
         sec_layout.setSpacing(12)
 
-        sec2 = QLabel("1.2.2. Đổi mật khẩu đăng nhập")
+        sec2 = QLabel("Đổi mật khẩu đăng nhập")
         sec2.setObjectName("SectionTitle")
         sec_layout.addWidget(sec2)
 
