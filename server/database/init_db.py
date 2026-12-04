@@ -80,6 +80,9 @@ def seed_defaults() -> None:
         from server.database.seed_exam import seed_exam_data
         seed_exam_data(db)
 
+        from server.database.seed_student_academic import seed_student_academic_data
+        seed_student_academic_data(db)
+
 
 def init_database() -> None:
     ensure_mysql_database()

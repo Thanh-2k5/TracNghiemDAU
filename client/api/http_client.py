@@ -146,12 +146,20 @@ class APIClient:
     def delete(self, endpoint: str) -> Any:
         return self.request("DELETE", endpoint)
 
-    def upload_file(self, endpoint: str, file_path: Path, field_name: str = "file") -> Any:
+    def upload_file(
+        self,
+        endpoint: str,
+        file_path: Path,
+        field_name: str = "file",
+        mime_type: str = "application/octet-stream",
+        params: Optional[dict[str, Any]] = None,
+    ) -> Any:
         try:
             with open(file_path, "rb") as fh:
                 resp = requests.post(
                     self._url(endpoint),
-                    files={field_name: (file_path.name, fh, "application/sql")},
+                    params=params,
+                    files={field_name: (file_path.name, fh, mime_type)},
                     headers=self._headers(json_body=False),
                     timeout=120,
                 )
@@ -159,10 +167,16 @@ class APIClient:
             raise APIError(f"Không thể tải tệp lên Server: {exc}", code="UPLOAD_ERROR") from exc
         return self._handle_response(resp)
 
-    def download_file(self, endpoint: str, destination: Path) -> Path:
+    def download_file(
+        self,
+        endpoint: str,
+        destination: Path,
+        params: Optional[dict[str, Any]] = None,
+    ) -> Path:
         try:
             with requests.get(
                 self._url(endpoint),
+                params=params,
                 headers=self._headers(json_body=False),
                 stream=True,
                 timeout=120,

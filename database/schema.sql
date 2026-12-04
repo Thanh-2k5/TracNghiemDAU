@@ -209,3 +209,162 @@ CREATE TABLE IF NOT EXISTS `exam_notifications` (
     CONSTRAINT `fk_notifications_session` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_notifications_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. Bảng khóa đào tạo (Phòng CTSV - 2.1)
+CREATE TABLE IF NOT EXISTS `cohorts` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `code` VARCHAR(20) NOT NULL,
+    `name` VARCHAR(100) NOT NULL,
+    `start_year` INT NOT NULL DEFAULT 2022,
+    `end_year` INT NOT NULL DEFAULT 2026,
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_cohorts_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 14. Bảng ngành đào tạo (Phòng CTSV - 2.1)
+CREATE TABLE IF NOT EXISTS `majors` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `code` VARCHAR(20) NOT NULL,
+    `name` VARCHAR(120) NOT NULL,
+    `faculty_name` VARCHAR(120) DEFAULT NULL,
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_majors_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 15. Bảng lớp sinh hoạt (Phòng CTSV - 2.1)
+CREATE TABLE IF NOT EXISTS `student_classes` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `code` VARCHAR(30) NOT NULL,
+    `name` VARCHAR(120) NOT NULL,
+    `cohort_id` INT NOT NULL,
+    `major_id` INT NOT NULL,
+    `advisor_name` VARCHAR(100) DEFAULT NULL,
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_student_classes_code` (`code`),
+    KEY `ix_student_classes_cohort` (`cohort_id`),
+    KEY `ix_student_classes_major` (`major_id`),
+    CONSTRAINT `fk_student_classes_cohort` FOREIGN KEY (`cohort_id`) REFERENCES `cohorts` (`id`),
+    CONSTRAINT `fk_student_classes_major` FOREIGN KEY (`major_id`) REFERENCES `majors` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 16. Bảng hồ sơ & trạng thái học tập sinh viên (Phòng CTSV - 2.1.1)
+CREATE TABLE IF NOT EXISTS `student_profiles` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL,
+    `student_code` VARCHAR(30) NOT NULL,
+    `class_id` INT DEFAULT NULL,
+    `date_of_birth` VARCHAR(20) DEFAULT NULL,
+    `gender` VARCHAR(10) DEFAULT NULL,
+    `study_status` VARCHAR(20) NOT NULL DEFAULT 'DANG_HOC',
+    `note` TEXT DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_student_profiles_user` (`user_id`),
+    UNIQUE KEY `uq_student_profiles_code` (`student_code`),
+    KEY `ix_student_profiles_class` (`class_id`),
+    KEY `ix_student_profiles_status` (`study_status`),
+    CONSTRAINT `fk_student_profiles_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_student_profiles_class` FOREIGN KEY (`class_id`) REFERENCES `student_classes` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 17. Bảng đăng ký học phần, điểm quá trình & học phí (Phòng Đào tạo - 3.2.1)
+CREATE TABLE IF NOT EXISTS `course_enrollments` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `student_id` INT NOT NULL,
+    `semester` VARCHAR(30) NOT NULL,
+    `subject_code` VARCHAR(30) NOT NULL,
+    `subject_name` VARCHAR(150) NOT NULL,
+    `credits` INT NOT NULL DEFAULT 3,
+    `is_registered` TINYINT(1) NOT NULL DEFAULT 1,
+    `process_score` DOUBLE DEFAULT NULL,
+    `tuition_paid` TINYINT(1) NOT NULL DEFAULT 1,
+    `is_eligible` TINYINT(1) DEFAULT NULL,
+    `ineligible_reasons` TEXT DEFAULT NULL,
+    `eligibility_checked_at` DATETIME DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_enrollment_student_sem_sub` (`student_id`, `semester`, `subject_code`),
+    KEY `ix_course_enrollments_student` (`student_id`),
+    KEY `ix_course_enrollments_subject` (`subject_code`),
+    CONSTRAINT `fk_course_enrollments_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 18. Bảng đợt thi / kỳ thi (Phòng Đào tạo - 3.3)
+CREATE TABLE IF NOT EXISTS `exam_periods` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `period_code` VARCHAR(40) NOT NULL,
+    `period_name` VARCHAR(150) NOT NULL,
+    `semester` VARCHAR(30) NOT NULL,
+    `exam_type` VARCHAR(20) NOT NULL DEFAULT 'GIUA_KY',
+    `start_date` VARCHAR(20) DEFAULT NULL,
+    `end_date` VARCHAR(20) DEFAULT NULL,
+    `status` VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+    `description` TEXT DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_exam_periods_code` (`period_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 19. Bảng danh sách dự thi chính thức (Phòng Đào tạo - 3.3.1 & 3.4.1)
+CREATE TABLE IF NOT EXISTS `exam_eligibility_lists` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `list_code` VARCHAR(50) NOT NULL,
+    `title` VARCHAR(180) NOT NULL,
+    `exam_period_id` INT NOT NULL,
+    `subject_code` VARCHAR(30) NOT NULL,
+    `subject_name` VARCHAR(150) NOT NULL,
+    `exam_session_id` INT DEFAULT NULL,
+    `status` VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+    `note` TEXT DEFAULT NULL,
+    `created_by` INT DEFAULT NULL,
+    `confirmed_by` INT DEFAULT NULL,
+    `confirmed_at` DATETIME DEFAULT NULL,
+    `locked_by` INT DEFAULT NULL,
+    `locked_at` DATETIME DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_eligibility_lists_code` (`list_code`),
+    KEY `ix_eligibility_lists_period` (`exam_period_id`),
+    KEY `ix_eligibility_lists_subject` (`subject_code`),
+    CONSTRAINT `fk_eligibility_lists_period` FOREIGN KEY (`exam_period_id`) REFERENCES `exam_periods` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_eligibility_lists_session` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_eligibility_lists_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`),
+    CONSTRAINT `fk_eligibility_lists_confirmer` FOREIGN KEY (`confirmed_by`) REFERENCES `users` (`id`),
+    CONSTRAINT `fk_eligibility_lists_locker` FOREIGN KEY (`locked_by`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 20. Bảng chi tiết sinh viên trong danh sách dự thi (Phòng Đào tạo - 3.3.1)
+CREATE TABLE IF NOT EXISTS `exam_eligibility_items` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `eligibility_list_id` INT NOT NULL,
+    `student_id` INT NOT NULL,
+    `exam_session_id` INT DEFAULT NULL,
+    `enrollment_id` INT DEFAULT NULL,
+    `eligibility_status` VARCHAR(30) NOT NULL DEFAULT 'ELIGIBLE',
+    `study_status_snapshot` VARCHAR(20) DEFAULT NULL,
+    `process_score_snapshot` DOUBLE DEFAULT NULL,
+    `tuition_paid_snapshot` TINYINT(1) DEFAULT NULL,
+    `is_registered_snapshot` TINYINT(1) DEFAULT NULL,
+    `note` VARCHAR(255) DEFAULT NULL,
+    `added_by` INT DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_eligibility_list_student` (`eligibility_list_id`, `student_id`),
+    KEY `ix_eligibility_items_list` (`eligibility_list_id`),
+    KEY `ix_eligibility_items_student` (`student_id`),
+    CONSTRAINT `fk_eligibility_items_list` FOREIGN KEY (`eligibility_list_id`) REFERENCES `exam_eligibility_lists` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_eligibility_items_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_eligibility_items_session` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_eligibility_items_enrollment` FOREIGN KEY (`enrollment_id`) REFERENCES `course_enrollments` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_eligibility_items_added_by` FOREIGN KEY (`added_by`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

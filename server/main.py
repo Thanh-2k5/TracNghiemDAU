@@ -17,6 +17,8 @@ from server.routers import (
     account_router,
     auth_router,
     backup_router,
+    ctsv_router,
+    daotao_router,
     exam_router,
     network_router,
     proctor_router,
@@ -124,6 +126,8 @@ app.include_router(ws_router.router)
 app.include_router(proctor_router.router)
 app.include_router(exam_router.router)
 app.include_router(report_router.router)
+app.include_router(ctsv_router.router)
+app.include_router(daotao_router.router)
 
 
 def main():

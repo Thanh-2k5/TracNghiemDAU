@@ -31,6 +31,22 @@ Dự án **Xây dựng hệ thống thi trắc nghiệm trực tuyến đơn gi�
 - **1.5. Dữ liệu & vận hành (Admin)**:
   - Sao lưu (Backup) cơ sở dữ liệu ra tệp `.sql` và Phục hồi (Restore) an toàn có tạo bản `pre_restore_*.sql` (`1.5.1`).
 
+## Phân hệ Phòng CTSV & Phòng Đào tạo (Hoàng Anh Quân)
+
+- **2.1. Quản lý hồ sơ và trạng thái sinh viên (Phòng CTSV)**:
+  - Quản lý danh mục Khóa / Ngành / Lớp sinh hoạt (`cohorts`, `majors`, `student_classes`).
+  - Thêm, sửa, khóa/mở khóa tài khoản và cập nhật trạng thái học tập (`Đang học` / `Bảo lưu` / `Đình chỉ thi` - `2.1.1`).
+  - Tải biểu mẫu & nhập danh sách sinh viên hàng loạt từ Excel `.xlsx` kèm báo cáo kết quả (`2.1.2`).
+  - Tìm kiếm và lọc sinh viên theo mã SV, họ tên, lớp, ngành, khóa, trạng thái (`2.1.4`).
+- **3.1. Quản lý danh sách sinh viên (Phòng Đào tạo)**:
+  - Xem, tìm kiếm và lọc danh sách sinh viên phục vụ xét duyệt điều kiện thi (`3.1.1`, tái sử dụng `2.1.4`).
+- **3.2. Kiểm tra điều kiện dự thi (Phòng Đào tạo)**:
+  - Tự động đối chiếu 4 tiêu chí: trạng thái học tập (CTSV `2.1.1`), đăng ký tín chỉ, điểm quá trình, học phí (`3.2.1`).
+- **3.3. Lập và phê duyệt danh sách dự thi (Phòng Đào tạo)**:
+  - Chọn, thêm, sửa, xóa sinh viên, nạp tự động SV đủ điều kiện, gán kỳ thi/ca thi, xác nhận và chốt khóa trạng thái danh sách chính thức (`3.3.1`).
+- **3.4. Tra cứu và xuất danh sách (Phòng Đào tạo)**:
+  - Tra cứu danh sách sinh viên đủ điều kiện dự thi theo kỳ thi, môn học và xuất báo cáo ra tệp Excel `.xlsx` (`3.4.1`).
+
 ## Tài khoản mặc định (tự động khởi tạo khi chạy Server lần đầu)
 
 | Vai trò | Username | Mật khẩu |

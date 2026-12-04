@@ -32,3 +32,41 @@ class ConfigKey(str, Enum):
     API_HOST = "network.api_host"
     API_PORT = "network.api_port"
 
+
+class StudyStatus(str, Enum):
+    """Trạng thái học tập của sinh viên (Phòng CTSV - 2.1.1)."""
+    DANG_HOC = "DANG_HOC"
+    BAO_LUU = "BAO_LUU"
+    DINH_CHI_THI = "DINH_CHI_THI"
+
+
+STUDY_STATUS_LABELS = {
+    StudyStatus.DANG_HOC.value: "Đang học",
+    StudyStatus.BAO_LUU.value: "Bảo lưu",
+    StudyStatus.DINH_CHI_THI.value: "Đình chỉ thi",
+}
+
+
+class ExamPeriodType(str, Enum):
+    """Loại đợt thi (Phòng Đào tạo - 3.3)."""
+    GIUA_KY = "GIUA_KY"
+    CUOI_KY = "CUOI_KY"
+
+
+class EligibilityListStatus(str, Enum):
+    """Trạng thái danh sách dự thi chính thức (Phòng Đào tạo - 3.3.1)."""
+    DRAFT = "DRAFT"
+    CONFIRMED = "CONFIRMED"
+    LOCKED = "LOCKED"
+
+
+class EligibilityItemStatus(str, Enum):
+    """Trạng thái tư cách dự thi của thí sinh trong danh sách (3.3.1)."""
+    ELIGIBLE = "ELIGIBLE"
+    INELIGIBLE = "INELIGIBLE"
+    SPECIAL_APPROVED = "SPECIAL_APPROVED"
+
+
+DEFAULT_MIN_PROCESS_SCORE = 4.0
+
+
