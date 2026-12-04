@@ -20,6 +20,10 @@ from server.models.student import Cohort, Major, StudentClass, StudentProfile
 from server.models.system_config import SystemConfig
 from server.models.user import User
 from server.models.user_session import UserSession
+from server.models.subject import Subject
+from server.models.knowledge_chapter import KnowledgeChapter
+from server.models.question import Question
+from server.models.question_matrix import QuestionMatrix
 
 __all__ = [
     "Role",
@@ -42,4 +46,8 @@ __all__ = [
     "ReconnectRequest",
     "ExamViolation",
     "ExamNotification",
+    "Subject",
+    "KnowledgeChapter",
+    "Question",
+    "QuestionMatrix",
 ]

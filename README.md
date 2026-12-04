@@ -47,6 +47,12 @@ Dự án **Xây dựng hệ thống thi trắc nghiệm trực tuyến đơn gi�
 - **3.4. Tra cứu và xuất danh sách (Phòng Đào tạo)**:
   - Tra cứu danh sách sinh viên đủ điều kiện dự thi theo kỳ thi, môn học và xuất báo cáo ra tệp Excel `.xlsx` (`3.4.1`).
 
+## Phân hệ Khoa (4.1–4.3)
+
+- **4.1 Học phần**: CRUD và tìm kiếm mã môn, tên môn, số tín chỉ, thời gian thi.
+- **4.2 Chương kiến thức**: CRUD và sắp xếp thứ tự chương theo từng học phần.
+- **4.3 Ngân hàng câu hỏi**: CRUD 7 dạng câu hỏi, ẩn/hiện, nhập hàng loạt `.xlsx`/`.docx`, lập ma trận và lọc theo chương/độ khó.
+
 ## Tài khoản mặc định (tự động khởi tạo khi chạy Server lần đầu)
 
 | Vai trò | Username | Mật khẩu |
