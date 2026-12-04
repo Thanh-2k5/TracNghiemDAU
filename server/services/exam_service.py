@@ -10,8 +10,14 @@ from server.core.exceptions import BadRequestError, ForbiddenError, NotFoundErro
 from server.models import (
     AnswerHistory,
     ExamCandidate,
+    ExamCandidatePaper,
     ExamNotification,
+    ExamPaperQuestion,
+    ExamPeriod,
+    ExamPeriodSession,
     ExamQuestion,
+    ExamRoom,
+    ExamRoomSession,
     ExamSession,
     ExamViolation,
     ReconnectRequest,
@@ -84,20 +90,77 @@ def _get_candidate_or_404(db: Session, exam_session_id: int, student_id: int) ->
     return cand
 
 
+def ensure_proctor_assignment(
+    db: Session,
+    exam_session_id: int,
+    proctor_id: int,
+    include_all: bool = False,
+) -> ExamSession:
+    exam = _get_exam_or_404(db, exam_session_id)
+    if not include_all and exam.proctor_id != proctor_id:
+        raise ForbiddenError("Bạn không được phân công phụ trách ca thi này")
+    return exam
+
+
+def _period_open_for_session(db: Session, exam_session_id: int) -> bool:
+    link = db.scalar(
+        select(ExamPeriodSession).where(ExamPeriodSession.exam_session_id == exam_session_id)
+    )
+    if link is None:
+        return True
+    period = db.get(ExamPeriod, link.period_id)
+    return period is not None and period.status == "OPEN"
+
+
+def _room_online_for_session(db: Session, exam_session_id: int) -> bool:
+    link = db.scalar(
+        select(ExamRoomSession).where(ExamRoomSession.exam_session_id == exam_session_id)
+    )
+    if link is None:
+        return True
+    room = db.get(ExamRoom, link.room_id)
+    return room is not None and room.status == "ACTIVE" and room.is_online
+
+
 # =====================================================================
 # CÁN BỘ COI THI (6.3, 6.4, 6.5)
 # =====================================================================
-def list_proctor_sessions(db: Session, proctor_id: int) -> list[dict[str, Any]]:
+def list_proctor_sessions(db: Session, proctor_id: int, include_all: bool = False) -> list[dict[str, Any]]:
+    session_query = select(ExamSession)
+    if not include_all:
+        session_query = session_query.where(ExamSession.proctor_id == proctor_id)
     exams = db.scalars(
-        select(ExamSession)
-        .where((ExamSession.proctor_id == proctor_id) | (ExamSession.proctor_id.is_(None)))
+        session_query
         .order_by(ExamSession.exam_date.desc(), ExamSession.id.desc())
     ).all()
     return [_serialize_exam_session(e) for e in exams]
 
 
-def get_proctor_room_detail(db: Session, exam_session_id: int) -> dict[str, Any]:
-    exam = _get_exam_or_404(db, exam_session_id)
+def _questions_for_candidate(db: Session, candidate: ExamCandidate) -> list[ExamQuestion]:
+    paper = db.scalar(
+        select(ExamCandidatePaper).where(ExamCandidatePaper.candidate_id == candidate.id)
+    )
+    if paper is None:
+        return db.scalars(
+            select(ExamQuestion)
+            .where(ExamQuestion.exam_session_id == candidate.exam_session_id)
+            .order_by(ExamQuestion.order_index)
+        ).all()
+    paper_questions = db.scalars(
+        select(ExamPaperQuestion)
+        .where(ExamPaperQuestion.paper_id == paper.id)
+        .order_by(ExamPaperQuestion.order_index)
+    ).all()
+    return [pq.question for pq in paper_questions]
+
+
+def get_proctor_room_detail(
+    db: Session,
+    exam_session_id: int,
+    proctor_id: int | None = None,
+    include_all: bool = False,
+) -> dict[str, Any]:
+    exam = ensure_proctor_assignment(db, exam_session_id, proctor_id or 0, include_all)
     cands = db.scalars(
         select(ExamCandidate).where(ExamCandidate.exam_session_id == exam_session_id)
     ).all()
@@ -117,10 +180,20 @@ def get_proctor_room_detail(db: Session, exam_session_id: int) -> dict[str, Any]
         .order_by(ExamNotification.created_at.desc())
         .limit(20)
     ).all()
+    total = len(cands)
+    present = sum(1 for c in cands if c.attendance == "PRESENT")
+    absent = total - present
 
     return {
         "session": _serialize_exam_session(exam),
         "candidates": [_serialize_candidate(c) for c in cands],
+        "attendance_summary": {
+            "total": total,
+            "present": present,
+            "absent": absent,
+            "online": sum(1 for c in cands if c.is_online),
+            "ready": sum(1 for c in cands if c.is_online and c.attendance == "PRESENT"),
+        },
         "reconnect_requests": [
             {
                 "id": r.id,
@@ -174,16 +247,16 @@ def control_exam_session(
     cands = db.scalars(
         select(ExamCandidate).where(ExamCandidate.exam_session_id == exam_session_id)
     ).all()
-    questions = db.scalars(
-        select(ExamQuestion).where(ExamQuestion.exam_session_id == exam_session_id)
-    ).all()
-
     now = datetime.now()
     affected_student_ids: list[int] = []
 
     if act == "START_EXAM":
         if exam.status == "FINISHED":
             raise BadRequestError("Ca thi đã kết thúc, không thể bắt đầu lại")
+        if not _period_open_for_session(db, exam_session_id):
+            raise BadRequestError("Kỳ thi đã đóng")
+        if not _room_online_for_session(db, exam_session_id):
+            raise BadRequestError("Phòng thi đang ngoại tuyến hoặc đã hủy")
         exam.status = "IN_PROGRESS"
         if exam.started_at is None:
             exam.started_at = now
@@ -192,11 +265,17 @@ def control_exam_session(
     elif act == "RELEASE_EXAM":
         if exam.status == "FINISHED":
             raise BadRequestError("Ca thi đã kết thúc")
+        if not _period_open_for_session(db, exam_session_id):
+            raise BadRequestError("Kỳ thi đã đóng")
+        if not _room_online_for_session(db, exam_session_id):
+            raise BadRequestError("Phòng thi đang ngoại tuyến hoặc đã hủy")
         exam.status = "IN_PROGRESS"
         exam.exam_released = True
         if exam.started_at is None:
             exam.started_at = now
         for c in cands:
+            if c.attendance != "PRESENT":
+                continue
             if c.status in ("WAITING", "DISCONNECTED"):
                 c.status = "IN_EXAM"
                 if c.started_at is None:
@@ -227,7 +306,7 @@ def control_exam_session(
                 ans_list = db.scalars(
                     select(StudentAnswer).where(StudentAnswer.candidate_id == c.id)
                 ).all()
-                score, max_score, correct_cnt = grade_candidate(questions, ans_list)
+                score, max_score, correct_cnt = grade_candidate(_questions_for_candidate(db, c), ans_list)
                 c.score = score
                 c.max_score = max_score
                 c.correct_count = correct_cnt
@@ -372,6 +451,11 @@ def list_student_schedule(db: Session, student_id: int) -> list[dict[str, Any]]:
             continue
         item = _serialize_exam_session(exam)
         item["candidate_status"] = cand.status
+        item["attendance"] = cand.attendance
+        paper = db.scalar(
+            select(ExamCandidatePaper).where(ExamCandidatePaper.candidate_id == cand.id)
+        )
+        item["paper_code"] = paper.exam_code if paper else None
         item["score"] = cand.score
         item["max_score"] = cand.max_score
         item["answered_count"] = cand.answered_count
@@ -384,6 +468,12 @@ def join_waiting_room(db: Session, exam_session_id: int, student_id: int) -> dic
     """7.2.1 - Tham gia phòng chờ trực tuyến."""
     exam = _get_exam_or_404(db, exam_session_id)
     cand = _get_candidate_or_404(db, exam_session_id, student_id)
+    if cand.attendance != "PRESENT":
+        raise ForbiddenError("Bạn chưa được Cán bộ coi thi điểm danh có mặt")
+    if exam.status == "WAITING" and not _period_open_for_session(db, exam_session_id):
+        raise BadRequestError("Kỳ thi đã đóng")
+    if exam.status == "WAITING" and not _room_online_for_session(db, exam_session_id):
+        raise BadRequestError("Phòng thi đang ngoại tuyến hoặc đã hủy")
     cand.is_online = True
     cand.last_heartbeat_at = datetime.now()
     if exam.exam_released and cand.status == "WAITING":
@@ -413,6 +503,8 @@ def get_exam_paper(db: Session, exam_session_id: int, student_id: int) -> dict[s
     """7.3.1 & 7.4.2 - Nhận gói đề thi JSON, đồng hồ Server & khôi phục đáp án đã lưu."""
     exam = _get_exam_or_404(db, exam_session_id)
     cand = _get_candidate_or_404(db, exam_session_id, student_id)
+    if cand.attendance != "PRESENT":
+        raise ForbiddenError("Bạn chưa được Cán bộ coi thi điểm danh có mặt")
     if not exam.exam_released:
         raise BadRequestError("Cán bộ coi thi chưa phát đề thi cho ca thi này")
     if cand.status == "VIOLATION_LOCKED":
@@ -427,11 +519,26 @@ def get_exam_paper(db: Session, exam_session_id: int, student_id: int) -> dict[s
     if cand.started_at is None:
         cand.started_at = datetime.now()
 
-    questions = db.scalars(
-        select(ExamQuestion)
-        .where(ExamQuestion.exam_session_id == exam_session_id)
-        .order_by(ExamQuestion.order_index)
-    ).all()
+    paper = db.scalar(
+        select(ExamCandidatePaper).where(ExamCandidatePaper.candidate_id == cand.id)
+    )
+    if paper:
+        paper_questions = db.scalars(
+            select(ExamPaperQuestion)
+            .where(ExamPaperQuestion.paper_id == paper.id)
+            .order_by(ExamPaperQuestion.order_index)
+        ).all()
+        questions = [pq.question for pq in paper_questions]
+        question_options = {pq.question_id: json.loads(pq.options_json) if pq.options_json else None for pq in paper_questions}
+        question_order = {pq.question_id: pq.order_index for pq in paper_questions}
+    else:
+        questions = db.scalars(
+            select(ExamQuestion)
+            .where(ExamQuestion.exam_session_id == exam_session_id)
+            .order_by(ExamQuestion.order_index)
+        ).all()
+        question_options = {}
+        question_order = {}
     saved_answers = db.scalars(
         select(StudentAnswer).where(StudentAnswer.candidate_id == cand.id)
     ).all()
@@ -442,11 +549,11 @@ def get_exam_paper(db: Session, exam_session_id: int, student_id: int) -> dict[s
         saved = ans_map.get(q.id)
         q_payload.append({
             "id": q.id,
-            "order_index": q.order_index,
+            "order_index": question_order.get(q.id, q.order_index),
             "question_type": q.question_type,
             "difficulty": q.difficulty,
             "content": q.content,
-            "options": json.loads(q.options_json) if q.options_json else None,
+            "options": question_options.get(q.id, json.loads(q.options_json) if q.options_json else None),
             "points": q.points,
             "selected_answer": json.loads(saved.selected_answer_json)
             if saved and saved.selected_answer_json is not None
@@ -458,6 +565,7 @@ def get_exam_paper(db: Session, exam_session_id: int, student_id: int) -> dict[s
     return {
         "session": _serialize_exam_session(exam),
         "candidate": _serialize_candidate(cand),
+        "paper_code": paper.exam_code if paper else exam.exam_code,
         "remaining_seconds": compute_remaining_seconds(exam, cand),
         "questions": q_payload,
     }
@@ -475,6 +583,8 @@ def autosave_answer(
     """7.4.1 - Tự động lưu đáp án & gắn cờ câu hỏi về Server."""
     exam = _get_exam_or_404(db, exam_session_id)
     cand = _get_candidate_or_404(db, exam_session_id, student_id)
+    if cand.attendance != "PRESENT":
+        raise ForbiddenError("Bạn chưa được Cán bộ coi thi điểm danh có mặt")
     if cand.status in ("SUBMITTED", "FORCE_SUBMITTED", "VIOLATION_LOCKED"):
         raise BadRequestError("Bài thi đã được nộp hoặc khóa, không thể sửa đáp án")
     if not exam.exam_released:
@@ -583,15 +693,13 @@ def submit_exam(db: Session, exam_session_id: int, student_id: int, force: bool 
     """7.5.1 & 7.5.2 - Nộp bài & chấm điểm tự động trên Server."""
     exam = _get_exam_or_404(db, exam_session_id)
     cand = _get_candidate_or_404(db, exam_session_id, student_id)
+    if cand.attendance != "PRESENT":
+        raise ForbiddenError("Bạn chưa được Cán bộ coi thi điểm danh có mặt")
 
     if cand.status in ("SUBMITTED", "FORCE_SUBMITTED"):
         return get_student_result(db, exam_session_id, student_id)
 
-    questions = db.scalars(
-        select(ExamQuestion)
-        .where(ExamQuestion.exam_session_id == exam_session_id)
-        .order_by(ExamQuestion.order_index)
-    ).all()
+    questions = _questions_for_candidate(db, cand)
     answers = db.scalars(
         select(StudentAnswer).where(StudentAnswer.candidate_id == cand.id)
     ).all()
@@ -614,11 +722,18 @@ def get_student_result(db: Session, exam_session_id: int, student_id: int) -> di
     if cand.status not in ("SUBMITTED", "FORCE_SUBMITTED", "VIOLATION_LOCKED"):
         raise BadRequestError("Bạn chưa nộp bài thi này")
 
-    questions = db.scalars(
-        select(ExamQuestion)
-        .where(ExamQuestion.exam_session_id == exam_session_id)
-        .order_by(ExamQuestion.order_index)
-    ).all()
+    questions = _questions_for_candidate(db, cand)
+    paper = db.scalar(
+        select(ExamCandidatePaper).where(ExamCandidatePaper.candidate_id == cand.id)
+    )
+    paper_order = {}
+    if paper:
+        paper_order = {
+            pq.question_id: pq.order_index
+            for pq in db.scalars(
+                select(ExamPaperQuestion).where(ExamPaperQuestion.paper_id == paper.id)
+            ).all()
+        }
     answers = db.scalars(
         select(StudentAnswer).where(StudentAnswer.candidate_id == cand.id)
     ).all()
@@ -629,7 +744,7 @@ def get_student_result(db: Session, exam_session_id: int, student_id: int) -> di
         a = ans_map.get(q.id)
         details.append({
             "question_id": q.id,
-            "order_index": q.order_index,
+            "order_index": paper_order.get(q.id, q.order_index),
             "content": q.content,
             "question_type": q.question_type,
             "selected_answer": json.loads(a.selected_answer_json)

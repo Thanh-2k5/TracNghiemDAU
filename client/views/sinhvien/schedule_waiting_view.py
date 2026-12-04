@@ -127,7 +127,9 @@ class ScheduleWaitingView(QWidget):
 
         self.tbl_schedule.setRowCount(len(self._schedule))
         for row, item in enumerate(self._schedule):
-            self.tbl_schedule.setItem(row, 0, QTableWidgetItem(item["exam_code"]))
+            self.tbl_schedule.setItem(
+                row, 0, QTableWidgetItem(item.get("paper_code") or item["exam_code"])
+            )
             self.tbl_schedule.setItem(row, 1, QTableWidgetItem(f"{item['subject_name']} ({item['subject_code']})"))
             self.tbl_schedule.setItem(row, 2, QTableWidgetItem(item["exam_date"]))
             self.tbl_schedule.setItem(row, 3, QTableWidgetItem(f"{item['start_time_str']} - {item['end_time_str']}"))
@@ -145,6 +147,9 @@ class ScheduleWaitingView(QWidget):
                 btn = QPushButton("Xem kết quả")
                 btn.setObjectName("PrimaryBtn")
                 btn.clicked.connect(lambda _=False, sid=item["id"]: self.view_result_requested.emit(sid))
+            elif item.get("attendance") != "PRESENT":
+                btn = QPushButton("Chờ điểm danh")
+                btn.setEnabled(False)
             elif item["exam_released"]:
                 btn = QPushButton("Làm bài")
                 btn.setObjectName("SuccessBtn")

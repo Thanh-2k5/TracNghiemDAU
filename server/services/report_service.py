@@ -16,7 +16,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from server.core.exceptions import NotFoundError
-from server.models import AnswerHistory, ExamCandidate, ExamQuestion, ExamSession, ExamViolation, StudentAnswer
+from server.models import (
+    AnswerHistory,
+    ExamCandidate,
+    ExamCandidatePaper,
+    ExamPaperQuestion,
+    ExamQuestion,
+    ExamSession,
+    ExamViolation,
+    StudentAnswer,
+)
 
 _PDF_FONT_REGISTERED = False
 _PDF_FONT_NAME = "Helvetica"
@@ -122,7 +131,9 @@ def get_exam_statistics(db: Session, exam_session_id: int) -> dict[str, Any]:
             "full_name": c.student.full_name if c.student else "",
             "status": c.status,
             "correct_count": c.correct_count,
-            "total_questions": c.total_questions,
+            "total_questions": c.total_questions or len(
+                db.scalars(select(ExamQuestion).where(ExamQuestion.exam_session_id == c.exam_session_id)).all()
+            ),
             "score": c.score,
             "max_score": c.max_score,
             "submitted_at": c.submitted_at.isoformat() if c.submitted_at else None,
@@ -166,11 +177,24 @@ def get_candidate_answer_history(db: Session, exam_session_id: int, student_id: 
     if cand is None:
         raise NotFoundError("Không tìm thấy thí sinh trong ca thi")
 
-    questions = db.scalars(
-        select(ExamQuestion)
-        .where(ExamQuestion.exam_session_id == exam_session_id)
-        .order_by(ExamQuestion.order_index)
-    ).all()
+    paper = db.scalar(
+        select(ExamCandidatePaper).where(ExamCandidatePaper.candidate_id == cand.id)
+    )
+    if paper:
+        paper_questions = db.scalars(
+            select(ExamPaperQuestion)
+            .where(ExamPaperQuestion.paper_id == paper.id)
+            .order_by(ExamPaperQuestion.order_index)
+        ).all()
+        questions = [row.question for row in paper_questions]
+        paper_order = {row.question_id: row.order_index for row in paper_questions}
+    else:
+        questions = db.scalars(
+            select(ExamQuestion)
+            .where(ExamQuestion.exam_session_id == exam_session_id)
+            .order_by(ExamQuestion.order_index)
+        ).all()
+        paper_order = {}
     q_map = {q.id: q for q in questions}
 
     current_answers = db.scalars(
@@ -195,7 +219,7 @@ def get_candidate_answer_history(db: Session, exam_session_id: int, student_id: 
         },
         "final_answers": [
             {
-                "order_index": q.order_index,
+                "order_index": paper_order.get(q.id, q.order_index),
                 "content": q.content,
                 "selected_answer": json.loads(cur_map[q.id].selected_answer_json)
                 if q.id in cur_map and cur_map[q.id].selected_answer_json is not None

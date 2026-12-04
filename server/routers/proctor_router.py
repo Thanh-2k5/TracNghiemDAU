@@ -5,13 +5,15 @@ from sqlalchemy.orm import Session
 from server.core.constants import RoleCode
 from server.core.deps import CurrentUser, require_roles
 from server.database.db import get_db
+from server.models import ReconnectRequest
 from server.schemas.exam import (
     BroadcastNoticeRequest,
     CreateViolationRequest,
     ProctorControlRequest,
     ReviewReconnectRequest,
 )
-from server.services import exam_service
+from server.schemas.exam_management import AttendanceRequest
+from server.services import exam_management_service, exam_service
 from server.socket_server.exam_handlers import push_to_users_threadsafe
 
 router = APIRouter(prefix="/api/proctor", tags=["Cán bộ coi thi (6.3 - 6.5)"])
@@ -23,25 +25,61 @@ def list_sessions(
     current: CurrentUser = Depends(require_proctor),
     db: Session = Depends(get_db),
 ):
-    return {"items": exam_service.list_proctor_sessions(db, current.user.id)}
+    return {
+        "items": exam_service.list_proctor_sessions(
+            db, current.user.id, include_all=current.user.role_code == RoleCode.ADMIN.value
+        )
+    }
 
 
 @router.get("/sessions/{exam_session_id}")
 def get_room_detail(
     exam_session_id: int,
-    _: CurrentUser = Depends(require_proctor),
+    current: CurrentUser = Depends(require_proctor),
     db: Session = Depends(get_db),
 ):
-    return exam_service.get_proctor_room_detail(db, exam_session_id)
+    return exam_service.get_proctor_room_detail(
+        db,
+        exam_session_id,
+        proctor_id=current.user.id,
+        include_all=current.user.role_code == RoleCode.ADMIN.value,
+    )
+
+
+@router.put("/sessions/{exam_session_id}/candidates/{student_id}/attendance")
+def update_attendance(
+    exam_session_id: int,
+    student_id: int,
+    payload: AttendanceRequest,
+    current: CurrentUser = Depends(require_proctor),
+    db: Session = Depends(get_db),
+):
+    exam_service.get_proctor_room_detail(
+        db,
+        exam_session_id,
+        proctor_id=current.user.id,
+        include_all=current.user.role_code == RoleCode.ADMIN.value,
+    )
+    result = exam_management_service.update_attendance(
+        db, exam_session_id, student_id, payload.attendance
+    )
+    db.commit()
+    return result
 
 
 @router.post("/sessions/{exam_session_id}/control")
 def control_exam(
     exam_session_id: int,
     payload: ProctorControlRequest,
-    _: CurrentUser = Depends(require_proctor),
+    current: CurrentUser = Depends(require_proctor),
     db: Session = Depends(get_db),
 ):
+    exam_service.ensure_proctor_assignment(
+        db,
+        exam_session_id,
+        current.user.id,
+        include_all=current.user.role_code == RoleCode.ADMIN.value,
+    )
     result = exam_service.control_exam_session(
         db,
         exam_session_id=exam_session_id,
@@ -49,6 +87,7 @@ def control_exam(
         extra_minutes=payload.extra_minutes,
         student_id=payload.student_id,
     )
+    db.commit()
     act = result["action"]
     student_ids = result["affected_student_ids"]
     sess = result["session"]
@@ -76,6 +115,12 @@ def send_notice(
     current: CurrentUser = Depends(require_proctor),
     db: Session = Depends(get_db),
 ):
+    exam_service.ensure_proctor_assignment(
+        db,
+        exam_session_id,
+        current.user.id,
+        include_all=current.user.role_code == RoleCode.ADMIN.value,
+    )
     result = exam_service.broadcast_notice(
         db,
         exam_session_id=exam_session_id,
@@ -83,6 +128,7 @@ def send_notice(
         title=payload.title,
         message=payload.message,
     )
+    db.commit()
     push_to_users_threadsafe(
         result["student_ids"],
         "exam.notice",
@@ -103,6 +149,14 @@ def review_reconnect(
     current: CurrentUser = Depends(require_proctor),
     db: Session = Depends(get_db),
 ):
+    reconnect_request = db.get(ReconnectRequest, request_id)
+    if reconnect_request is not None:
+        exam_service.ensure_proctor_assignment(
+            db,
+            reconnect_request.exam_session_id,
+            current.user.id,
+            include_all=current.user.role_code == RoleCode.ADMIN.value,
+        )
     result = exam_service.review_reconnect_request(
         db,
         request_id=request_id,
@@ -110,6 +164,7 @@ def review_reconnect(
         approve=payload.approve,
         note=payload.note,
     )
+    db.commit()
     push_to_users_threadsafe(
         [result["student_id"]],
         "exam.reconnect_result",
@@ -125,6 +180,12 @@ def record_violation(
     current: CurrentUser = Depends(require_proctor),
     db: Session = Depends(get_db),
 ):
+    exam_service.ensure_proctor_assignment(
+        db,
+        exam_session_id,
+        current.user.id,
+        include_all=current.user.role_code == RoleCode.ADMIN.value,
+    )
     result = exam_service.create_violation(
         db,
         exam_session_id=exam_session_id,
@@ -134,6 +195,7 @@ def record_violation(
         description=payload.description,
         action_taken=payload.action_taken,
     )
+    db.commit()
     push_to_users_threadsafe(
         [payload.student_id],
         "exam.violation_recorded",

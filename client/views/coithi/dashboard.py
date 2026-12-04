@@ -1,8 +1,9 @@
 """Khung làm việc của Cán bộ coi thi."""
 from PySide6.QtWidgets import QWidget
 
+from client.views.coithi.assigned_room_view import AssignedRoomView
 from client.views.coithi.exam_control_monitor_view import ExamControlMonitorView
-from client.views.common.role_shell import ModulePlaceholderCard, RoleWorkspaceShell
+from client.views.common.role_shell import RoleWorkspaceShell
 
 
 class CoiThiDashboardView(RoleWorkspaceShell):
@@ -11,11 +12,7 @@ class CoiThiDashboardView(RoleWorkspaceShell):
         self.add_page(
             "Phòng thi & Điểm danh",
             "Phòng thi phụ trách & Điểm danh phòng chờ",
-            ModulePlaceholderCard(
-                "Quản lý phòng thi được phân công & Điểm danh thí sinh",
-                "Kiểm tra sĩ số Tổng/Có mặt/Vắng và cập nhật điểm danh phòng chờ trực tuyến.",
-                "Thành viên 4 (client/views/coithi/)",
-            ),
+            AssignedRoomView(),
         )
         self.monitor_view = ExamControlMonitorView()
         self.add_page(

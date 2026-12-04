@@ -28,6 +28,7 @@ def join_waiting_room(
     db: Session = Depends(get_db),
 ):
     result = exam_service.join_waiting_room(db, exam_session_id, current.user.id)
+    db.commit()
     push_to_proctor_threadsafe(
         result["session"].get("proctor_id"),
         "proctor.candidate_update",
@@ -42,7 +43,9 @@ def get_exam_paper(
     current: CurrentUser = Depends(require_student),
     db: Session = Depends(get_db),
 ):
-    return exam_service.get_exam_paper(db, exam_session_id, current.user.id)
+    result = exam_service.get_exam_paper(db, exam_session_id, current.user.id)
+    db.commit()
+    return result
 
 
 @router.post("/{exam_session_id}/autosave")
@@ -61,6 +64,7 @@ def autosave_answer(
         is_flagged=payload.is_flagged,
         action_type=payload.action_type,
     )
+    db.commit()
     push_to_proctor_threadsafe(
         result.get("proctor_id"),
         "proctor.candidate_update",
@@ -77,6 +81,7 @@ def request_reconnect(
     db: Session = Depends(get_db),
 ):
     result = exam_service.request_reconnect(db, exam_session_id, current.user.id, payload.reason)
+    db.commit()
     push_to_proctor_threadsafe(
         result.get("proctor_id"),
         "proctor.reconnect_requested",
@@ -92,6 +97,7 @@ def submit_exam(
     db: Session = Depends(get_db),
 ):
     result = exam_service.submit_exam(db, exam_session_id, current.user.id, force=False)
+    db.commit()
     push_to_proctor_threadsafe(
         result["session"].get("proctor_id"),
         "proctor.candidate_update",

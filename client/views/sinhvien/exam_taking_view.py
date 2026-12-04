@@ -243,7 +243,9 @@ class ExamTakingView(QWidget):
 
         self._exam_session_id = exam_session_id
         sess = data["session"]
-        self.lbl_exam_title.setText(f"{sess['subject_name']} ({sess['exam_code']})")
+        self.lbl_exam_title.setText(
+            f"{sess['subject_name']} ({data.get('paper_code') or sess['exam_code']})"
+        )
         self._remaining_seconds = int(data.get("remaining_seconds") or 0)
         self._questions = data.get("questions", [])
         self._answers = {}

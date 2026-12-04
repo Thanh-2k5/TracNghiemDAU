@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from server.database.db import Base
@@ -40,6 +40,80 @@ class ExamSession(Base):
     candidates: Mapped[list["ExamCandidate"]] = relationship(
         back_populates="exam_session", cascade="all, delete-orphan"
     )
+
+
+class ExamRoom(Base):
+    """Phòng thi trực tuyến và sức chứa (5.2.1)."""
+    __tablename__ = "exam_rooms"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    room_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    room_name: Mapped[str] = mapped_column(String(60), nullable=False)
+    capacity: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_online: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE")
+
+
+class ExamPeriodSession(Base):
+    """Liên kết ca thi với kỳ thi (exam_periods)."""
+    __tablename__ = "exam_period_sessions"
+    __table_args__ = (UniqueConstraint("exam_session_id", name="uq_period_session_exam"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    period_id: Mapped[int] = mapped_column(ForeignKey("exam_periods.id", ondelete="CASCADE"), nullable=False)
+    exam_session_id: Mapped[int] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"), nullable=False)
+
+
+class ExamRoomSession(Base):
+    """Liên kết phòng thi với ca thi được xếp lịch."""
+    __tablename__ = "exam_room_sessions"
+    __table_args__ = (UniqueConstraint("exam_session_id", name="uq_room_session_exam"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey("exam_rooms.id", ondelete="CASCADE"), nullable=False)
+    exam_session_id: Mapped[int] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"), nullable=False)
+
+
+class QuestionBank(Base):
+    """Nguồn câu hỏi phục vụ sinh đề theo ma trận (5.5)."""
+    __tablename__ = "question_bank"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    subject_code: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    question_type: Mapped[str] = mapped_column(String(30), nullable=False, default="SINGLE_CHOICE")
+    difficulty: Mapped[str] = mapped_column(String(20), nullable=False, default="TB")
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    options_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    correct_answer_json: Mapped[str] = mapped_column(Text, nullable=False)
+    points: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class ExamMatrixRule(Base):
+    """Số câu theo dạng và mức độ trong ma trận đề của từng ca (5.5.1)."""
+    __tablename__ = "exam_matrix_rules"
+    __table_args__ = (
+        UniqueConstraint("exam_session_id", "question_type", "difficulty", name="uq_exam_matrix_rule"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    exam_session_id: Mapped[int] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    question_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    difficulty: Mapped[str] = mapped_column(String(20), nullable=False)
+    question_count: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class ExamEligibility(Base):
+    """Danh sách sinh viên đủ điều kiện dự thi theo môn học (5.3.1 - đồng bộ từ 3.3.1)."""
+    __tablename__ = "exam_eligibility"
+    __table_args__ = (
+        UniqueConstraint("student_id", "subject_code", name="uq_exam_eligibility_student_subject"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    subject_code: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    is_eligible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
 class ExamQuestion(Base):
@@ -88,6 +162,36 @@ class ExamCandidate(Base):
     answers: Mapped[list["StudentAnswer"]] = relationship(
         back_populates="candidate", cascade="all, delete-orphan"
     )
+
+
+class ExamCandidatePaper(Base):
+    """Mã đề riêng của một thí sinh (5.5.2)."""
+    __tablename__ = "exam_candidate_papers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    candidate_id: Mapped[int] = mapped_column(ForeignKey("exam_candidates.id", ondelete="CASCADE"), unique=True, nullable=False)
+    exam_code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    generated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.now)
+    questions: Mapped[list["ExamPaperQuestion"]] = relationship(
+        back_populates="paper", cascade="all, delete-orphan", order_by="ExamPaperQuestion.order_index"
+    )
+
+
+class ExamPaperQuestion(Base):
+    """Thứ tự câu hỏi và thứ tự đáp án đã xáo trộn cho từng mã đề (5.5.2)."""
+    __tablename__ = "exam_paper_questions"
+    __table_args__ = (
+        UniqueConstraint("paper_id", "order_index", name="uq_paper_question_order"),
+        UniqueConstraint("paper_id", "question_id", name="uq_paper_question"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    paper_id: Mapped[int] = mapped_column(ForeignKey("exam_candidate_papers.id", ondelete="CASCADE"), nullable=False, index=True)
+    question_id: Mapped[int] = mapped_column(ForeignKey("exam_questions.id", ondelete="CASCADE"), nullable=False)
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    options_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    paper: Mapped[ExamCandidatePaper] = relationship(back_populates="questions")
+    question: Mapped[ExamQuestion] = relationship(lazy="joined")
 
 
 class StudentAnswer(Base):

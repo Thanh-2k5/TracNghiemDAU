@@ -1,9 +1,10 @@
 """Các bảng CSDL cho Phòng Đào tạo (3.2 - 3.4): Đăng ký tín chỉ, Kỳ thi & Danh sách dự thi."""
 from datetime import datetime
 from typing import Optional
+import uuid
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, synonym
 
 from server.core.constants import EligibilityItemStatus, EligibilityListStatus, ExamPeriodType
 from server.database.db import Base
@@ -44,14 +45,21 @@ class CourseEnrollment(Base):
 
 
 class ExamPeriod(Base):
-    """Đợt thi / Kỳ thi (Giữa kỳ / Cuối kỳ) dùng để gán danh sách dự thi (3.3.1)."""
+    """Đợt thi / Kỳ thi (Giữa kỳ / Cuối kỳ) dùng chung cho Phòng Đào tạo (3.3) & Phòng Khảo thí (5.4)."""
     __tablename__ = "exam_periods"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    period_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    period_code: Mapped[str] = mapped_column(
+        String(40),
+        unique=True,
+        nullable=False,
+        index=True,
+        default=lambda: f"KT-{uuid.uuid4().hex[:8].upper()}",
+    )
     period_name: Mapped[str] = mapped_column(String(150), nullable=False)
-    semester: Mapped[str] = mapped_column(String(30), nullable=False)
-    exam_type: Mapped[str] = mapped_column(String(20), nullable=False, default=ExamPeriodType.GIUA_KY.value)
+    name = synonym("period_name")
+    semester: Mapped[str] = mapped_column(String(30), nullable=False, default="HK1-2026-2027")
+    exam_type: Mapped[str] = mapped_column(String(30), nullable=False, default=ExamPeriodType.GIUA_KY.value)
     start_date: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     end_date: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="OPEN")  # OPEN | CLOSED

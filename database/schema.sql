@@ -369,7 +369,7 @@ CREATE TABLE IF NOT EXISTS `exam_eligibility_items` (
     CONSTRAINT `fk_eligibility_items_added_by` FOREIGN KEY (`added_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 21. Học phần / môn học (4.1)
+-- 21. Học phần / môn học (Khoa - 4.1)
 CREATE TABLE IF NOT EXISTS `subjects` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `code` VARCHAR(30) NOT NULL,
@@ -382,7 +382,7 @@ CREATE TABLE IF NOT EXISTS `subjects` (
     UNIQUE KEY `uq_subjects_code` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 22. Chương kiến thức (4.2)
+-- 22. Chương kiến thức (Khoa - 4.2)
 CREATE TABLE IF NOT EXISTS `knowledge_chapters` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `subject_id` INT NOT NULL,
@@ -394,7 +394,7 @@ CREATE TABLE IF NOT EXISTS `knowledge_chapters` (
     CONSTRAINT `fk_chapters_subject` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 23. Ngân hàng câu hỏi 7 dạng (4.3)
+-- 23. Ngân hàng câu hỏi 7 dạng (Khoa - 4.3)
 CREATE TABLE IF NOT EXISTS `questions` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `subject_id` INT NOT NULL,
@@ -415,7 +415,7 @@ CREATE TABLE IF NOT EXISTS `questions` (
     CONSTRAINT `fk_questions_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 24. Ma trận câu hỏi (4.3.3)
+-- 24. Ma trận câu hỏi của học phần (Khoa - 4.3.3)
 CREATE TABLE IF NOT EXISTS `question_matrices` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `subject_id` INT NOT NULL,
@@ -425,4 +425,99 @@ CREATE TABLE IF NOT EXISTS `question_matrices` (
     PRIMARY KEY (`id`),
     KEY `ix_matrices_subject_id` (`subject_id`),
     CONSTRAINT `fk_matrices_subject` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- 25. Liên kết ca thi với kỳ thi (Phòng Khảo thí - 5.1, 5.4)
+CREATE TABLE IF NOT EXISTS `exam_period_sessions` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `period_id` INT NOT NULL,
+    `exam_session_id` INT NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_period_session_exam` (`exam_session_id`),
+    CONSTRAINT `fk_period_session_period` FOREIGN KEY (`period_id`) REFERENCES `exam_periods` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_period_session_exam` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 26. Phòng thi trực tuyến và ca thi được xếp vào phòng (Phòng Khảo thí - 5.2, 5.3)
+CREATE TABLE IF NOT EXISTS `exam_rooms` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `room_code` VARCHAR(40) NOT NULL,
+    `room_name` VARCHAR(60) NOT NULL,
+    `capacity` INT NOT NULL,
+    `is_online` TINYINT(1) NOT NULL DEFAULT 1,
+    `status` VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_exam_rooms_code` (`room_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `exam_room_sessions` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `room_id` INT NOT NULL,
+    `exam_session_id` INT NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_room_session_exam` (`exam_session_id`),
+    CONSTRAINT `fk_room_session_room` FOREIGN KEY (`room_id`) REFERENCES `exam_rooms` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_room_session_exam` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 27. Kho câu hỏi & quy tắc ma trận sinh đề ca thi (Phòng Khảo thí - 5.5)
+CREATE TABLE IF NOT EXISTS `question_bank` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `subject_code` VARCHAR(30) NOT NULL,
+    `question_type` VARCHAR(30) NOT NULL DEFAULT 'SINGLE_CHOICE',
+    `difficulty` VARCHAR(20) NOT NULL DEFAULT 'TB',
+    `content` TEXT NOT NULL,
+    `options_json` TEXT DEFAULT NULL,
+    `correct_answer_json` TEXT NOT NULL,
+    `points` DOUBLE NOT NULL DEFAULT 1.0,
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`id`),
+    KEY `ix_question_bank_subject_code` (`subject_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `exam_matrix_rules` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `exam_session_id` INT NOT NULL,
+    `question_type` VARCHAR(30) NOT NULL,
+    `difficulty` VARCHAR(20) NOT NULL,
+    `question_count` INT NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_exam_matrix_rule` (`exam_session_id`, `question_type`, `difficulty`),
+    CONSTRAINT `fk_exam_matrix_session` FOREIGN KEY (`exam_session_id`) REFERENCES `exam_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `exam_eligibility` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `student_id` INT NOT NULL,
+    `subject_code` VARCHAR(30) NOT NULL,
+    `is_eligible` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_exam_eligibility_student_subject` (`student_id`, `subject_code`),
+    KEY `ix_exam_eligibility_subject_code` (`subject_code`),
+    CONSTRAINT `fk_exam_eligibility_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 28. Mã đề riêng và thứ tự câu/đáp án đã trộn của từng thí sinh (Phòng Khảo thí - 5.5.2)
+CREATE TABLE IF NOT EXISTS `exam_candidate_papers` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `candidate_id` INT NOT NULL,
+    `exam_code` VARCHAR(50) NOT NULL,
+    `generated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_candidate_paper_candidate` (`candidate_id`),
+    UNIQUE KEY `uq_candidate_paper_code` (`exam_code`),
+    CONSTRAINT `fk_candidate_paper_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `exam_candidates` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `exam_paper_questions` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `paper_id` INT NOT NULL,
+    `question_id` INT NOT NULL,
+    `order_index` INT NOT NULL,
+    `options_json` TEXT DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_paper_question_order` (`paper_id`, `order_index`),
+    UNIQUE KEY `uq_paper_question` (`paper_id`, `question_id`),
+    KEY `ix_exam_paper_questions_paper_id` (`paper_id`),
+    CONSTRAINT `fk_paper_questions_paper` FOREIGN KEY (`paper_id`) REFERENCES `exam_candidate_papers` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_paper_questions_question` FOREIGN KEY (`question_id`) REFERENCES `exam_questions` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,4 +1,4 @@
-"""Khung làm việc của Khoa."""
+"""Khung làm việc của Khoa chuyên môn."""
 from PySide6.QtWidgets import QWidget
 
 from client.views.common.role_shell import RoleWorkspaceShell
@@ -11,18 +11,18 @@ class KhoaDashboardView(RoleWorkspaceShell):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("KHOA", "Khoa chuyên môn", parent)
         self.add_page(
-            "4.1  Môn học / Học phần",
-            "4.1. Quản lý môn học / học phần",
+            "Môn học / Học phần",
+            "Quản lý môn học / học phần",
             SubjectView(),
         )
         self.add_page(
-            "4.2  Chương kiến thức",
-            "4.2. Quản lý chương kiến thức",
+            "Chương kiến thức",
+            "Quản lý chương kiến thức",
             ChapterView(),
         )
         self.add_page(
-            "4.3  Ngân hàng câu hỏi",
-            "4.3. Quản lý ngân hàng câu hỏi 7 dạng",
+            "Ngân hàng câu hỏi",
+            "Quản lý ngân hàng câu hỏi 7 dạng",
             QuestionBankView(),
         )
         self.add_shared_profile_page()
